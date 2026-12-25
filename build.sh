@@ -276,7 +276,7 @@ case $IPQ_TYPE in
 	ipq5018|ipq807x)
 		echo "IPQ type $IPQ_TYPE uses MBN v3"
 		${CROSS_COMPILE}strip u-boot -o u-boot.strip
-		python2.7 tools/elftombn.py -f ./u-boot.strip -o "bin/openwrt-${CONFIG_NAME}-u-boot.mbn" -v 3
+		python3 tools/elftombn_py3.py -f ./u-boot.strip -o "bin/openwrt-${CONFIG_NAME}-u-boot.mbn" -v 3
 		OUTPUT_FILE="bin/openwrt-${CONFIG_NAME}-u-boot.mbn"
 		clean_elftombn_intermediate_files "$CONFIG_NAME"
 		;;
@@ -287,7 +287,7 @@ case $IPQ_TYPE in
 			echo "IPQ type $IPQ_TYPE uses MBN v6 with SHA-384"
 		fi
 		${CROSS_COMPILE}strip u-boot -o u-boot.strip
-		python2.7 tools/elftombn.py -f ./u-boot.strip -o "bin/openwrt-${CONFIG_NAME}-u-boot.mbn" -v 6 -a $IPQ_TYPE
+		python3 tools/elftombn_py3.py -f ./u-boot.strip -o "bin/openwrt-${CONFIG_NAME}-u-boot.mbn" -v 6 -a $IPQ_TYPE
 		OUTPUT_FILE="bin/openwrt-${CONFIG_NAME}-u-boot.mbn"
 		clean_elftombn_intermediate_files "$CONFIG_NAME"
 		;;
