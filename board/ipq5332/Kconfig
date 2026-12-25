@@ -82,6 +82,13 @@ config RTL8372N_DEBUG
 	depends on RTL8372N_SWITCH
 	default n
 
+config RTL8367S_SWITCH
+	bool "Enable RTL8367S Switch support"
+	default n
+	help
+		Enable support for Realtek RTL8367S GbE switch (HSGMII CPU port,
+		SMI indirect register access at MDIO address 29).
+
 config DPR_EXECUTE
 	bool "Enable DPR support"
 

@@ -104,6 +104,12 @@ ipq_s17c_swt_cfg_t s17c_swt_cfg[IPQ5332_PHY_MAX];
 extern void ppe_uniphy_set_forceMode(uint32_t uniphy_index);
 ipq_rtl8372n_swt_cfg_t rtl8372n_swt_cfg[IPQ5332_PHY_MAX];
 #endif
+#ifdef CONFIG_RTL8367S_SWITCH
+#include "ipq_rtl8367s.h"
+extern void ppe_uniphy_set_forceMode(uint32_t uniphy_index);
+extern void ppe_uniphy_refclk_set_25M(uint32_t uniphy_index);
+static ipq_rtl8367s_swt_cfg_t rtl8367s_swt_cfg;
+#endif
 
 static int tftp_acl_our_port;
 
@@ -920,6 +926,44 @@ void print_eth_info(int mac_unit, int phy_id, char *status, int speed,
 			status, speed, duplex);
 }
 
+#ifdef CONFIG_RTL8367S_SWITCH
+/*
+ * Bring up the RTL8367S LAN switch on demand (first network use only, so a
+ * normal firmware boot does not pay the ~10 s switch init time).
+ */
+static void ipq5332_rtl8367s_lazy_init(void)
+{
+	int i;
+	int clk[4] = {0x301, 0x0, 0x401, 0x0};
+
+	if (rtl8367s_swt_cfg.chip_detect)
+		return;
+
+	for (i = 0; i < IPQ5332_PHY_MAX; i++) {
+		phy_info_t *rtl_phy = port_info[i]->phy_info;
+
+		if (rtl_phy->phy_type != RTL8367S_SWITCH_TYPE)
+			continue;
+
+		ipq_set_mdio_mode(mdio_info[i]->mode, mdio_info[i]->bus_no);
+		ppe_uniphy_set_forceMode(port_info[i]->uniphy_id);
+		ppe_uniphy_refclk_set_25M(port_info[i]->uniphy_id);
+		ipq5332_port_mac_clock_reset(i);
+		/* Force 2500M SGMII+ towards the RTL8367S CPU port */
+		ipq5332_xgmac_sgmiiplus_speed_set(i, 0x4, 0);
+		writel(0x73, (void *)(0x3a000000 + 0x001000 + (0x200 * i)));
+		writel(0x1, (void *)(0x3a000000 + 0x001034 + (0x200 * i)));
+		ipq5332_speed_clock_set(i, clk);
+		if (ipq_rtl8367s_switch_init(&rtl8367s_swt_cfg) < 0) {
+			printf("rtl8367s init failed_%d\n", i);
+			rtl8367s_swt_cfg.chip_detect = 0;
+		} else {
+			printf("RTL8367S: LAN switch initialized on port %d\n", i);
+		}
+	}
+}
+#endif
+
 static int ipq5332_eth_init(struct eth_device *eth_dev, bd_t *this)
 {
 	int i;
@@ -959,6 +1003,10 @@ static int ipq5332_eth_init(struct eth_device *eth_dev, bd_t *this)
 		previous_active_port = current_active_port;
 		printf("Port%d has been set as the active_port\n", current_active_port);
 	}
+
+#ifdef CONFIG_RTL8367S_SWITCH
+	ipq5332_rtl8367s_lazy_init();
+#endif
 
 	/*
 	 * Check PHY link, speed, Duplex on all phys.
@@ -1024,6 +1072,19 @@ static int ipq5332_eth_init(struct eth_device *eth_dev, bd_t *this)
 						curr_speed[i] = FAL_SPEED_2500;
 					else
 						curr_speed[i] = FAL_SPEED_1000;
+				}
+			}
+			continue;
+		}
+#endif
+#ifdef CONFIG_RTL8367S_SWITCH
+		else if (phy_info->phy_type == RTL8367S_SWITCH_TYPE) {
+			if (rtl8367s_swt_cfg.chip_detect) {
+				status = ipq_rtl8367s_link_update(&rtl8367s_swt_cfg);
+				if (!status) {
+					linkup++;
+					duplex = FAL_FULL_DUPLEX;
+					curr_speed[i] = FAL_SPEED_2500;
 				}
 			}
 			continue;
@@ -2008,6 +2069,9 @@ int ipq5332_edma_init(void *edma_board_cfg)
 #ifdef CONFIG_RTL8372N_SWITCH
 	int rtl8372n_swt_enb = 0;
 #endif
+#ifdef CONFIG_RTL8367S_SWITCH
+	int rtl8367s_swt_enb = 0;
+#endif
 	int node, phy_addr, mode, phy_node = -1;
 	/*
 	 * Init non cache buffer
@@ -2051,6 +2115,11 @@ int ipq5332_edma_init(void *edma_board_cfg)
 
 		ipq5332_prepare_rtl8372n_info(phy_node, IPQ5332_PHY_MAX);
 	}
+#endif
+#ifdef CONFIG_RTL8367S_SWITCH
+	rtl8367s_swt_enb = fdtdec_get_uint(gd->fdt_blob, node,
+			"rtl8367s_switch_enable", 0);
+	rtl8367s_swt_cfg.chip_detect = 0;
 #endif
 	phy_node = fdt_path_offset(gd->fdt_blob, "/ess-switch/port_phyinfo");
 	if (phy_node >= 0) {
@@ -2165,6 +2234,18 @@ int ipq5332_edma_init(void *edma_board_cfg)
 
 			if(phy_info->phy_type == UNUSED_PHY_TYPE)
 				continue;
+
+#ifdef CONFIG_RTL8367S_SWITCH
+			if (phy_info->phy_type == RTL8367S_SWITCH_TYPE) {
+				if (rtl8367s_swt_enb) {
+					rtl8367s_swt_cfg.mdio_addr = phy_addr;
+					ipq_rtl8367s_phy_init(
+						&ipq5332_edma_dev[i]->ops[phy_id],
+						phy_addr);
+				}
+				continue;
+			}
+#endif
 
 #ifdef CONFIG_QCA8084_SWT_MODE
 			if (phy_info->phy_type == QCA8084_PHY_TYPE &&

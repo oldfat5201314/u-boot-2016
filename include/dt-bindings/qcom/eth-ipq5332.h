@@ -51,6 +51,7 @@
 #define RTL8221_PHY_TYPE		0x8
 #define RTL8372N_SWITCH_TYPE	0x9
 #define YT8821_PHY_TYPE		    0xA
+#define RTL8367S_SWITCH_TYPE	0xB
 #define UNUSED_PHY_TYPE 		0xFF
 #endif
 

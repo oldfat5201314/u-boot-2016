@@ -164,6 +164,7 @@ enum phy_mode {
 #ifdef CONFIG_YT8821_PHY
 	YT8821_PHY_TYPE = 10,
 #endif
+	RTL8367S_SWITCH_TYPE = 11,
 	UNUSED_PHY_TYPE = 0xFF,
 };
 
